@@ -903,8 +903,9 @@ function renderVocabTable(items) {
             const contextsHtml = (item.contexts || []).slice(0, 3).map(c => `<li>"${c}"</li>`).join("");
             const langBadge = item.language === 'en' ? '🇬🇧 EN' : '🇪🇸 ES';
 
-            const srcs = Array.from(new Set(["Общее", ...(window._readerSources || []), item.source || "Общее"]));
-            const srcOpts = srcs.map(x => `<option value="${escHtml(x)}" ${x === (item.source || "Общее") ? "selected" : ""}>${x === "Общее" ? "Без источника" : escHtml(x)}</option>`).join("");
+            const curSrc = item.source && item.source !== "Общее" ? item.source : "";
+            const srcs = Array.from(new Set([...(window._readerSources || []), curSrc].filter(Boolean)));
+            const srcOpts = (curSrc ? "" : `<option value="Общее" selected>Все источники</option>`) + srcs.map(x => `<option value="${escHtml(x)}" ${x === curSrc ? "selected" : ""}>${escHtml(x)}</option>`).join("");
 
             return `
         <tr id="row-${item.id}" class="${window._openVocab && window._openVocab.has(item.id) ? 'open' : ''}" onclick="toggleVocabCard(event, ${item.id})">
@@ -912,7 +913,7 @@ function renderVocabTable(items) {
             <td class="vc-type"><span class="tag ${item.item_type === 'phrase' ? 'tag-learning' : 'tag-gray'}">${item.item_type === 'phrase' ? 'Оборот' : 'Слово'}</span></td>
             <td class="vocab-word-block">
                 <strong>${item.lemma}</strong>${String(item.term||"").trim().toLowerCase() !== String(item.lemma||"").trim().toLowerCase() ? ` <small>(${item.term})</small>` : ""}
-                <div style="font-size: 11px; color: var(--text-muted); margin-top:2px;">📖 <em>${item.source || 'Общее'}</em></div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top:2px;">📖 <em>${item.source && item.source !== 'Общее' ? escHtml(item.source) : 'Все источники'}</em></div>
                 ${item.translation ? `<div class="vocab-translation">🇷🇺 ${item.translation}</div>` : ''}
                 ${item.breakdown ? `<div class="vocab-breakdown">🧩 ${item.breakdown}</div>` : ''}
             </td>
@@ -984,21 +985,19 @@ function populateAllSourceDropdowns(sources = []) {
 
       // Убираем дубли и гарантируем наличие 'Общее'
       const uniqueSources = Array.from(new Set(sources.filter(Boolean)));
-      if (!uniqueSources.includes("Общее")) {
-            uniqueSources.unshift("Общее");
-      }
+      const realSources = uniqueSources.filter(x => x !== "Общее");
 
       // 1. Обновляем селект в ридере
       if (readerSelect) {
-            readerSelect.value = uniqueSources.includes(savedReaderSource) ? savedReaderSource : "Общее";
-            window._readerSources = uniqueSources;
+            readerSelect.value = realSources.includes(savedReaderSource) ? savedReaderSource : (realSources[0] || "Общее");
+            window._readerSources = realSources;
             renderSourceMenu();
       }
 
       // 2. Обновляем селект в словаре
       if (filterSelect) {
             let filterHtml = '<option value="all">📚 Все источники</option>';
-            uniqueSources.forEach(src => {
+            realSources.forEach(src => {
                   const isSelected = (src === currentFilterSource) ? 'selected' : '';
                   filterHtml += `<option value="${src}" ${isSelected}>${src}</option>`;
             });
@@ -1033,7 +1032,7 @@ function renderSourceMenu() {
       const menu = document.getElementById("srcMenu");
       if (!menu) return;
       const cur = document.getElementById("readerSourceSelect").value || "Общее";
-      const list = window._readerSources || ["Общее"];
+      const list = (window._readerSources || []).filter(x => x !== "Общее");
       const check = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
       menu.innerHTML = list.map(src =>
             `<div class="src-opt${src === cur ? " sel" : ""}" data-src="${escHtml(src)}"><span>${src === "Общее" ? "Без источника" : escHtml(src)}</span>${src === cur ? check : ""}</div>`
@@ -1272,7 +1271,7 @@ async function loadSourcesTab() {
             if (!res.ok) return;
             const data = await res.json();
             box.innerHTML = "";
-            (data.sources || []).forEach(src => {
+            (data.sources || []).filter(s => s.name !== DEFAULT_SOURCE).forEach(src => {
                   const isDefault = src.name === DEFAULT_SOURCE;
                   const card = document.createElement("div");
                   card.className = "src-card";
