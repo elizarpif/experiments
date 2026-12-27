@@ -905,7 +905,7 @@ function renderVocabTable(items) {
 
             const curSrc = item.source && item.source !== "Общее" ? item.source : "";
             const srcs = Array.from(new Set([...(window._readerSources || []), curSrc].filter(Boolean)));
-            const srcOpts = (curSrc ? "" : `<option value="Общее" selected>Все источники</option>`) + srcs.map(x => `<option value="${escHtml(x)}" ${x === curSrc ? "selected" : ""}>${escHtml(x)}</option>`).join("");
+            const srcOpts = (curSrc ? "" : `<option value="Общее" selected>Общее</option>`) + srcs.map(x => `<option value="${escHtml(x)}" ${x === curSrc ? "selected" : ""}>${escHtml(x)}</option>`).join("");
 
             return `
         <tr id="row-${item.id}" class="${window._openVocab && window._openVocab.has(item.id) ? 'open' : ''}" onclick="toggleVocabCard(event, ${item.id})">
@@ -913,7 +913,7 @@ function renderVocabTable(items) {
             <td class="vc-type"><span class="tag ${item.item_type === 'phrase' ? 'tag-learning' : 'tag-gray'}">${item.item_type === 'phrase' ? 'Оборот' : 'Слово'}</span></td>
             <td class="vocab-word-block">
                 <strong>${item.lemma}</strong>${String(item.term||"").trim().toLowerCase() !== String(item.lemma||"").trim().toLowerCase() ? ` <small>(${item.term})</small>` : ""}
-                <div style="font-size: 11px; color: var(--text-muted); margin-top:2px;">📖 <em>${item.source && item.source !== 'Общее' ? escHtml(item.source) : 'Все источники'}</em></div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top:2px;">📖 <em>${item.source && item.source !== 'Общее' ? escHtml(item.source) : 'Общее'}</em></div>
                 ${item.translation ? `<div class="vocab-translation">🇷🇺 ${item.translation}</div>` : ''}
                 ${item.breakdown ? `<div class="vocab-breakdown">🧩 ${item.breakdown}</div>` : ''}
             </td>
