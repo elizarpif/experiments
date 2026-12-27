@@ -525,9 +525,6 @@ async function saveWord(type, term, lemma, sentence, status, safeId, btnElement)
             if (btnElement) {
                   btnElement.disabled = false;
                   btnElement.innerText = status === 'known' ? "✓ Выучено" : "✓ В словаре!";
-                  setTimeout(() => {
-                        btnElement.innerText = status === 'known' ? "✓ Знаю" : "➕ В словарь";
-                  }, 2000);
             }
             updateDictBadgeCount();
       } catch (e) {
