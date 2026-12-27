@@ -40,18 +40,11 @@ function applyTelegramChrome() {
             tg.disableVerticalSwipes();
       }
 
-      const p = tg.themeParams || {};
+      // Интерфейс всегда светлый: часть цветов в CSS заданы явно, поэтому
+      // тёмные цвета темы Telegram дали бы светлый текст на белом фоне.
       const root = document.documentElement;
-      if (p.bg_color) {
-            root.style.setProperty("--bg-app", p.bg_color);
-            document.body.style.background = p.bg_color;
-            if (typeof tg.setBackgroundColor === "function") tg.setBackgroundColor(p.bg_color);
-            if (typeof tg.setHeaderColor === "function") tg.setHeaderColor(p.bg_color);
-      }
-      if (p.secondary_bg_color) root.style.setProperty("--bg-card", p.secondary_bg_color);
-      if (p.text_color) root.style.setProperty("--text-main", p.text_color);
-      if (p.hint_color) root.style.setProperty("--text-muted", p.hint_color);
-      if (p.button_color) root.style.setProperty("--primary", p.button_color);
+      if (typeof tg.setBackgroundColor === "function") tg.setBackgroundColor("#f8fafc");
+      if (typeof tg.setHeaderColor === "function") tg.setHeaderColor("#f8fafc");
 
       if (tg.viewportStableHeight) {
             root.style.setProperty("--tg-viewport-stable-height", `${tg.viewportStableHeight}px`);
