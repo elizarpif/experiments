@@ -853,3 +853,42 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;background-rep
 #tab-reader .toolbar-right .btn-primary,
 #tab-sources .src-new,
 .btn-refresh{background:var(--primary);border-color:transparent;color:#fff}
+
+/* Десктоп: шевроны не перекрывают текст в карточках словаря */
+@media (min-width: 769px) {
+  tr[id^="row-"] .vc-status select, tr[id^="row-"] .vc-src select {
+    padding: 4px 28px 4px 8px !important; background-position: right 8px center !important; background-size: 12px !important;
+  }
+  .vc-src-select { max-width: 160px !important; }
+  #tab-sources.active { display: block !important; }
+  #tab-sources .src-list { max-width: 640px; }
+  #tab-sources .src-new { width: auto; margin-top: 12px; }
+}
+
+/* Sources tab — desktop card styles */
+@media (min-width: 769px) {
+  .sources-head h2 { margin: 4px 0 12px; font-size: 18px; font-weight: 700; }
+  .src-list { display: flex; flex-direction: column; gap: 10px; }
+  .src-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 14px 16px; cursor: pointer; }
+  .src-card.open { border-color: var(--primary); border-width: 2px; padding: 13px 15px; }
+  .src-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .src-title { font-weight: 500; font-size: 14px; }
+  .src-lang, .src-count, .src-note { color: var(--text-muted); font-size: 13px; }
+  .src-lang { margin-top: 2px; }
+  .src-count { white-space: nowrap; }
+  .src-note { margin-top: 8px; }
+  .src-edit { display: none; margin-top: 12px; cursor: default; }
+  .src-card.open .src-edit { display: block; }
+  .src-edit input { font-size: 14px; width: 100%; box-sizing: border-box; margin-bottom: 12px; }
+  .src-actions { display: flex; justify-content: space-between; }
+  .src-actions button { background: none; border: none; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; padding: 4px 0; }
+  .src-open { color: var(--primary); }
+  .src-del { color: #dc2626; }
+  #tab-sources .src-new { height: var(--control-height); padding: 0 16px; font-size: 13.5px; font-weight: 600; border-radius: var(--radius); }
+}
+
+/* Source trigger = same white look as the language select (desktop) */
+@media (min-width: 769px) {
+  #tab-reader .src-trigger { background: #ffffff; border: 1px solid var(--border-color); color: var(--text-main); padding: 0 10px; }
+  #tab-reader .src-trigger:hover { background: #ffffff; border-color: var(--primary); }
+}
