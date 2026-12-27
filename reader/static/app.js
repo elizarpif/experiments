@@ -839,7 +839,6 @@ async function loadVocabulary(reset = true) {
 
             if (reset) {
                   currentItems = data.items || [];
-                  populateAllSourceDropdowns(data.sources || []);
             } else {
                   currentItems = [...currentItems, ...(data.items || [])];
             }
