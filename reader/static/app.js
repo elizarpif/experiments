@@ -1343,12 +1343,24 @@ async function deleteSource(name) {
       }
 }
 
-async function createSource() {
-      const name = (prompt("Название нового источника:") || "").trim();
-      if (!name) return;
+function createSource() {
       const langSel = document.getElementById("readerLanguage");
-      const language = langSel ? langSel.value : "es";
+      document.getElementById("newSourceName").value = "";
+      document.getElementById("newSourceLang").value = langSel ? langSel.value : "es";
+      showModal(document.getElementById("sourceModal"));
+      document.getElementById("newSourceName").focus();
+}
+
+function closeSourceModal() {
+      hideModal(document.getElementById("sourceModal"));
+}
+
+async function submitNewSource() {
+      const name = document.getElementById("newSourceName").value.trim();
+      if (!name) return;
+      const language = document.getElementById("newSourceLang").value;
       if (await sourceRequest("/api/sources", "POST", { name, language })) {
+            closeSourceModal();
             await loadSourcesTab();
             loadSourcesList();
       }
