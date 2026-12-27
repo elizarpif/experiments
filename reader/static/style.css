@@ -898,3 +898,18 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;background-rep
 @media (max-width: 768px) {
   #tab-reader, #tab-sources { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
+
+@media (max-width:768px){
+  #tab-reader #manualSection{order:4;margin-top:16px !important}
+  #tab-reader #nlpResultsSection{order:5}
+}
+
+/* Язык: серый, в карточке мобильной версии — под словом */
+.vc-lang, .vc-lang strong { color: var(--text-muted); font-weight: 400; }
+@media (max-width:768px){
+  tr[id^="row-"] .vocab-word-block{order:1;padding-right:56px}
+  tr[id^="row-"] .vc-lang{order:2;padding-right:0}
+  tr[id^="row-"] .vc-ctx{order:3}
+  tr[id^="row-"] .vc-status{order:4}
+  tr[id^="row-"] .vc-src{order:5}
+}
