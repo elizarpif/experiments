@@ -16,6 +16,15 @@ class UserRepository(ABC):
     @abstractmethod
     def get_api_key(self, username: str) -> str | None: ...
 
+    @abstractmethod
+    def set_lara_credentials(self, username: str, key_id: str, key_secret: str) -> None: ...
+
+    @abstractmethod
+    def clear_lara_credentials(self, username: str) -> None: ...
+
+    @abstractmethod
+    def get_lara_credentials(self, username: str) -> tuple[str, str] | None: ...
+
 
 class VocabularyRepository(ABC):
     @abstractmethod
@@ -36,6 +45,9 @@ class VocabularyRepository(ABC):
     def update_status(self, user_id: str, item_id: int, status: str) -> bool: ...
 
     @abstractmethod
+    def update_item_source(self, user_id: str, item_id: int, source: str) -> bool: ...
+
+    @abstractmethod
     def delete(self, user_id: str, item_id: int) -> bool: ...
 
     @abstractmethod
@@ -44,6 +56,18 @@ class VocabularyRepository(ABC):
 
     @abstractmethod
     def get_sources(self, user_id: str) -> list[str]: ...
+
+    @abstractmethod
+    def list_sources_detailed(self, user_id: str) -> list[dict]: ...
+
+    @abstractmethod
+    def create_source(self, user_id: str, name: str, language: str) -> None: ...
+
+    @abstractmethod
+    def rename_source(self, user_id: str, old: str, new: str) -> None: ...
+
+    @abstractmethod
+    def delete_source(self, user_id: str, name: str) -> None: ...
 
 
 class ExplanationGateway(ABC):
@@ -56,6 +80,13 @@ class TranslationGateway(ABC):
     @abstractmethod
     def translate(self, text: str, from_lang: str, to_lang: str) -> str:
         """Raises ValidationError / NotFoundError / ExternalServiceUnavailable."""
+
+
+class LaraGateway(ABC):
+    @abstractmethod
+    def translate(self, text: str, from_lang: str, to_lang: str,
+                  key_id: str, key_secret: str) -> str:
+        """Raises ExternalServiceBadGateway / ExternalServiceUnavailable."""
 
 
 class TextAnalyzer(ABC):

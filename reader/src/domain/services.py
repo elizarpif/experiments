@@ -4,7 +4,7 @@ from src.domain.entities import ExplainResult
 from src.domain.exceptions import (AuthenticationError, ConflictError, NotFoundError,
                                    ValidationError)
 from src.domain.ports import (ExplanationGateway, PasswordHasher, TextAnalyzer, TokenIssuer,
-                              TranslationGateway, UserRepository, VocabularyRepository)
+                              LaraGateway, TranslationGateway, UserRepository, VocabularyRepository)
 from src.domain.telegram_auth import TelegramAuthError, validate_telegram_init_data
 
 
@@ -68,6 +68,26 @@ class AuthService:
             raise ValidationError("Ключ не может быть пустым")
         self._users.set_api_key(username, api_key)
 
+    def save_lara_credentials(self, username: str, key_id: str, key_secret: str) -> None:
+        """Пустое поле = «не менять»: подставляется уже сохранённое значение."""
+        key_id, key_secret = (key_id or "").strip(), (key_secret or "").strip()
+        current = self._users.get_lara_credentials(username)
+        if current:
+            key_id = key_id or current[0]
+            key_secret = key_secret or current[1]
+        if not key_id or not key_secret:
+            raise ValidationError("Укажите и ID, и Secret")
+        self._users.set_lara_credentials(username, key_id, key_secret)
+
+    def clear_lara_credentials(self, username: str) -> None:
+        self._users.clear_lara_credentials(username)
+
+    def api_key_configured(self, username: str) -> bool:
+        return bool(self._users.get_api_key(username))
+
+    def lara_configured(self, username: str) -> bool:
+        return self._users.get_lara_credentials(username) is not None
+
 
 class VocabularyService:
     def __init__(self, repo: VocabularyRepository):
@@ -83,12 +103,54 @@ class VocabularyService:
         if not self._repo.update_status(user_id, item_id, status):
             raise NotFoundError("Запись не найдена")
 
+    def update_item_source(self, user_id: str, item_id: int, source: str) -> None:
+        source = (source or "").strip() or "Общее"
+        if not self._repo.update_item_source(user_id, item_id, source):
+            raise NotFoundError("Запись не найдена")
+
     def delete(self, user_id: str, item_id: int) -> None:
         if not self._repo.delete(user_id, item_id):
             raise NotFoundError("Запись не найдена")
 
     def sources(self, user_id: str) -> list[str]:
         return self._repo.get_sources(user_id)
+
+    DEFAULT_SOURCE = "Общее"
+
+    def sources_detailed(self, user_id: str) -> list[dict]:
+        return self._repo.list_sources_detailed(user_id)
+
+    def _exists(self, user_id: str, name: str) -> bool:
+        return any(s["name"] == name for s in self._repo.list_sources_detailed(user_id))
+
+    def create_source(self, user_id: str, name: str, language: str) -> None:
+        name = (name or "").strip()
+        if not name:
+            raise ValidationError("Название источника не может быть пустым")
+        if self._exists(user_id, name):
+            raise ConflictError("Такой источник уже есть")
+        self._repo.create_source(user_id, name, language)
+
+    def rename_source(self, user_id: str, old: str, new: str) -> None:
+        new = (new or "").strip()
+        if old == self.DEFAULT_SOURCE or new == self.DEFAULT_SOURCE:
+            raise ValidationError("Этот источник нельзя переименовать")
+        if not new:
+            raise ValidationError("Название источника не может быть пустым")
+        if not self._exists(user_id, old):
+            raise NotFoundError("Источник не найден")
+        if new == old:
+            return
+        if self._exists(user_id, new):
+            raise ConflictError("Такой источник уже есть")
+        self._repo.rename_source(user_id, old, new)
+
+    def delete_source(self, user_id: str, name: str) -> None:
+        if name == self.DEFAULT_SOURCE:
+            raise ValidationError("Этот источник нельзя удалить")
+        if not self._exists(user_id, name):
+            raise NotFoundError("Источник не найден")
+        self._repo.delete_source(user_id, name)
 
 
 class AnalysisService:
@@ -122,11 +184,21 @@ class ExplainService:
 
 
 class TranslationService:
-    def __init__(self, gateway: TranslationGateway):
-        self._gateway = gateway
+    """Uses the user's Lara Translate keys when saved, otherwise the local gateway."""
 
-    def translate(self, text: str, from_lang: str, to_lang: str) -> dict:
+    def __init__(self, gateway: TranslationGateway, users: UserRepository | None = None,
+                 lara: LaraGateway | None = None):
+        self._gateway = gateway
+        self._users = users
+        self._lara = lara
+
+    def translate(self, text: str, from_lang: str, to_lang: str, username: str | None = None) -> dict:
         text = text.strip()
         if not text:
             raise ValidationError("Текст пуст")
-        return {"translated_text": self._gateway.translate(text, from_lang, to_lang), "breakdown": ""}
+        creds = self._users.get_lara_credentials(username) if (self._users and self._lara and username) else None
+        if creds:
+            translated = self._lara.translate(text, from_lang, to_lang, creds[0], creds[1])
+            return {"translated_text": translated, "breakdown": "", "engine": "lara"}
+        return {"translated_text": self._gateway.translate(text, from_lang, to_lang),
+                "breakdown": "", "engine": "argos"}

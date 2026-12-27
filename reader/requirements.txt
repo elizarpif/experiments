@@ -119,3 +119,4 @@ weasel==1.0.0
 wordfreq==3.1.1
 wrapt==2.3.0
 yarg==0.1.10
+lara-sdk==1.19.0

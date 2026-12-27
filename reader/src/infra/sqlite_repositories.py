@@ -31,6 +31,24 @@ class SqliteUserRepository(UserRepository):
                              (username,)).fetchone()
         return (r["gemini_api_key"] or None) if r else None
 
+    def set_lara_credentials(self, username: str, key_id: str, key_secret: str) -> None:
+        with session(self._db) as conn:
+            conn.execute("UPDATE users SET lara_access_key_id=?, lara_access_key_secret=? WHERE username=?",
+                         (key_id.strip(), key_secret.strip(), username))
+
+    def clear_lara_credentials(self, username: str) -> None:
+        with session(self._db) as conn:
+            conn.execute("UPDATE users SET lara_access_key_id=NULL, lara_access_key_secret=NULL WHERE username=?",
+                         (username,))
+
+    def get_lara_credentials(self, username: str) -> tuple[str, str] | None:
+        with session(self._db) as conn:
+            r = conn.execute("SELECT lara_access_key_id, lara_access_key_secret FROM users WHERE username=?",
+                             (username,)).fetchone()
+        if r and r["lara_access_key_id"] and r["lara_access_key_secret"]:
+            return r["lara_access_key_id"], r["lara_access_key_secret"]
+        return None
+
 
 class SqliteVocabularyRepository(VocabularyRepository):
     def __init__(self, db_path: str):
@@ -106,6 +124,12 @@ class SqliteVocabularyRepository(VocabularyRepository):
                                (status, item_id, user_id))
             return cur.rowcount > 0
 
+    def update_item_source(self, user_id, item_id, source) -> bool:
+        with session(self._db) as conn:
+            cur = conn.execute("UPDATE vocabulary SET source=? WHERE id=? AND user_id=?",
+                               (source, item_id, user_id))
+            return cur.rowcount > 0
+
     def delete(self, user_id, item_id) -> bool:
         with session(self._db) as conn:
             owned = conn.execute("SELECT 1 FROM vocabulary WHERE id=? AND user_id=?",
@@ -132,6 +156,55 @@ class SqliteVocabularyRepository(VocabularyRepository):
     def get_sources(self, user_id) -> list[str]:
         with session(self._db) as conn:
             rows = conn.execute(
-                "SELECT DISTINCT source FROM vocabulary WHERE user_id=? AND source != '' ORDER BY source ASC",
-                (user_id,)).fetchall()
-        return [r["source"] for r in rows]
+                """SELECT source AS name FROM vocabulary WHERE user_id=? AND source != ''
+                   UNION SELECT name FROM sources WHERE user_id=? ORDER BY name ASC""",
+                (user_id, user_id)).fetchall()
+        return [r["name"] for r in rows]
+
+    def list_sources_detailed(self, user_id) -> list[dict]:
+        with session(self._db) as conn:
+            counts = {}
+            langs = {}
+            for r in conn.execute(
+                    """SELECT source, language, COUNT(*) AS n FROM vocabulary
+                       WHERE user_id=? AND source != '' GROUP BY source, language""",
+                    (user_id,)).fetchall():
+                counts[r["source"]] = counts.get(r["source"], 0) + r["n"]
+                if r["n"] > langs.get(r["source"], ("", 0))[1]:
+                    langs[r["source"]] = (r["language"], r["n"])
+            declared = {r["name"]: r["language"] for r in conn.execute(
+                "SELECT name, language FROM sources WHERE user_id=?", (user_id,)).fetchall()}
+        names = set(counts) | set(declared)
+        names.add("Общее")
+        out = []
+        for n in names:
+            lang = declared.get(n) or (langs[n][0] if n in langs else None)
+            out.append({"name": n, "language": None if n == "Общее" else lang,
+                        "words": counts.get(n, 0)})
+        out.sort(key=lambda x: (x["name"] == "Общее", x["name"].lower()))
+        return out
+
+    def create_source(self, user_id, name, language) -> None:
+        with session(self._db) as conn:
+            conn.execute("INSERT OR IGNORE INTO sources (user_id, name, language) VALUES (?,?,?)",
+                         (user_id, name, language))
+
+    def rename_source(self, user_id, old, new) -> None:
+        with session(self._db) as conn:
+            conn.execute("UPDATE vocabulary SET source=? WHERE user_id=? AND source=?",
+                         (new, user_id, old))
+            cur = conn.execute("UPDATE sources SET name=? WHERE user_id=? AND name=?",
+                               (new, user_id, old))
+            if cur.rowcount == 0:
+                lang = conn.execute(
+                    "SELECT language FROM vocabulary WHERE user_id=? AND source=? "
+                    "GROUP BY language ORDER BY COUNT(*) DESC LIMIT 1",
+                    (user_id, new)).fetchone()
+                conn.execute("INSERT OR IGNORE INTO sources (user_id, name, language) VALUES (?,?,?)",
+                             (user_id, new, lang["language"] if lang else "es"))
+
+    def delete_source(self, user_id, name) -> None:
+        with session(self._db) as conn:
+            conn.execute("UPDATE vocabulary SET source='Общее' WHERE user_id=? AND source=?",
+                         (user_id, name))
+            conn.execute("DELETE FROM sources WHERE user_id=? AND name=?", (user_id, name))

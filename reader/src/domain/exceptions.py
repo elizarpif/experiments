@@ -24,3 +24,7 @@ class ExternalServiceUnavailable(DomainError):
 
 class ExternalServiceError(DomainError):
     pass
+
+
+class ExternalServiceBadGateway(DomainError):
+    """An upstream service rejected or failed the request (HTTP 502)."""

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from fastapi.security import OAuth2PasswordRequestForm
 
 from src.api.dependencies import get_auth_service, get_current_user
-from src.api.schemas import ApiKeyRequest, RegisterRequest, TelegramLoginRequest
+from src.api.schemas import ApiKeyRequest, LaraCredentialsRequest, RegisterRequest, TelegramLoginRequest
 from src.domain.services import AuthService
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -43,3 +43,29 @@ def save_api_key(
 ):
     auth.save_api_key(current_user, data.api_key)
     return {"status": "ok", "message": "API ключ успешно сохранен"}
+
+
+@router.get("/api-key")
+def api_key_status(current_user: str = Depends(get_current_user),
+                   auth: AuthService = Depends(get_auth_service)):
+    return {"configured": auth.api_key_configured(current_user)}
+
+
+@router.get("/lara")
+def lara_status(current_user: str = Depends(get_current_user),
+                auth: AuthService = Depends(get_auth_service)):
+    return {"configured": auth.lara_configured(current_user)}
+
+
+@router.post("/lara")
+def save_lara(data: LaraCredentialsRequest, current_user: str = Depends(get_current_user),
+              auth: AuthService = Depends(get_auth_service)):
+    auth.save_lara_credentials(current_user, data.access_key_id, data.access_key_secret)
+    return {"status": "ok", "message": "Lara Translate сохранён"}
+
+
+@router.delete("/lara")
+def delete_lara(current_user: str = Depends(get_current_user),
+                auth: AuthService = Depends(get_auth_service)):
+    auth.clear_lara_credentials(current_user)
+    return {"status": "ok", "message": "Lara Translate удалён"}

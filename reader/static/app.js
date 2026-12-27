@@ -113,16 +113,58 @@ async function apiFetch(url, options = {}) {
       return res;
 }
 
+function toggleUserMenu(e) {
+      if (e) e.stopPropagation();
+      const pop = document.getElementById("userPop");
+      if (pop) pop.hidden = !pop.hidden;
+      if (pop && !pop.hidden) { closeSourceMenu(); refreshKeyStatuses(); }
+}
+async function refreshKeyStatuses() {
+      for (const [id, url] of [["keyStatusGemini", "/api/auth/api-key"], ["keyStatusLara", "/api/auth/lara"]]) {
+            const el = document.getElementById(id);
+            if (!el) continue;
+            try {
+                  const res = await apiFetch(url);
+                  const ok = res.ok && (await res.json()).configured;
+                  el.textContent = ok ? "Сохранён" : "Добавить";
+                  el.className = "key-status " + (ok ? "ok" : "add");
+            } catch (e) { el.textContent = ""; }
+      }
+}
+document.addEventListener("click", (e) => {
+      const pop = document.getElementById("userPop");
+      if (pop && !pop.hidden && !e.target.closest("#userChipWrap")) pop.hidden = true;
+});
+
+function updateUserChip() {
+      const wrap = document.getElementById("userChipWrap");
+      const authBtn = document.getElementById("btnAuthAction");
+      const pop = document.getElementById("userPop");
+      const name = currentDisplayName || currentUsername || "";
+      const logged = !!(authToken && name);
+      if (wrap) wrap.hidden = !logged;
+      if (authBtn) authBtn.style.display = logged ? "none" : "";
+      if (pop && !logged) pop.hidden = true;
+      if (!logged) return;
+      const letter = name.trim().charAt(0).toUpperCase() || "?";
+      document.getElementById("userAvatar").innerText = letter;
+      document.getElementById("userAvatarLg").innerText = letter;
+      document.getElementById("userChipName").innerText = name;
+      document.getElementById("userPopName").innerText = name;
+      document.getElementById("userPopLogout").innerText = isTelegramMiniApp ? "Закрыть" : "Выйти";
+}
+
 function checkAuthUI() {
+      _checkAuthUIInner();
+      updateUserChip();
+}
+
+function _checkAuthUIInner() {
       const modal = document.getElementById("authModal");
       const userLabel = document.getElementById("displayUsername");
       const authBtn = document.getElementById("btnAuthAction");
-      const btnSettings = document.getElementById("btnSettings");
       const btnToggleAuth = document.getElementById("btnToggleAuthMode");
 
-      if (btnSettings) {
-            btnSettings.style.display = (authToken && currentUsername) ? "inline-block" : "none";
-      }
 
       if (isTelegramMiniApp) {
             hideModal(modal);
@@ -266,6 +308,13 @@ function switchTab(tabId, btn) {
       const targetTab = document.getElementById(tabId);
       if (targetTab) targetTab.classList.add('active');
       if (btn) btn.classList.add('active');
+
+      document.querySelectorAll('.bn-btn[data-tab]').forEach(el =>
+            el.classList.toggle('active', el.dataset.tab === tabId));
+      document.querySelectorAll('.nav-tabs .tab-btn').forEach(el => {
+            const m = /switchTab\('([^']+)'/.exec(el.getAttribute('onclick') || '');
+            el.classList.toggle('active', !!m && m[1] === tabId);
+      });
 }
 
 function setReaderMode(mode) {
@@ -407,7 +456,7 @@ async function translateItem(text, safeId) {
             boxDiv.style.display = "flex";
       }
       if (transDiv) {
-            transDiv.innerText = "⏳ Переводим через Argos...";
+            transDiv.innerText = "⏳ Переводим...";
       }
       if (breakDiv) breakDiv.style.display = "none";
 
@@ -610,6 +659,16 @@ async function handleManualSelection() {
 // ====================================================
 
 let selectionTimeout = null;
+let lastPointer = null;
+["mouseup", "touchend"].forEach(ev => document.addEventListener(ev, (e) => {
+      const t = (e.changedTouches && e.changedTouches[0]) || e;
+      lastPointer = { x: t.clientX, y: t.clientY };
+}, true));
+(function () {
+      const ta = document.getElementById("inputText");
+      if (!ta) return;
+      ["select", "keyup"].forEach(ev => ta.addEventListener(ev, () => setTimeout(checkAndShowSelectionTooltip, 50)));
+})();
 
 function hideSelectionTooltip() {
       const tooltip = document.getElementById("selectionTooltip");
@@ -621,6 +680,29 @@ function hideSelectionTooltip() {
 function checkAndShowSelectionTooltip() {
       const readArea = document.getElementById("readArea");
       const tooltip = document.getElementById("selectionTooltip");
+      const ta = document.getElementById("inputText");
+      if (tooltip && ta && ta.style.display !== "none" && document.activeElement === ta) {
+            const st = ta.selectionStart, en = ta.selectionEnd;
+            const txt = ta.value.slice(st, en).trim();
+            if (en > st && txt.length >= 2 && txt.length <= 3000) {
+                  currentSelectedText = txt;
+                  const v = ta.value;
+                  const s0 = Math.max(v.lastIndexOf(".", st - 1), v.lastIndexOf("!", st - 1), v.lastIndexOf("?", st - 1), v.lastIndexOf("\n", st - 1)) + 1;
+                  const m = v.slice(en).search(/[.!?\n]/);
+                  const e0 = m === -1 ? v.length : en + m + 1;
+                  currentSelectedSentence = v.slice(s0, e0).trim() || txt;
+                  const r = ta.getBoundingClientRect();
+                  const py = (lastPointer && lastPointer.y) || (r.top + 40);
+                  const px = (lastPointer && lastPointer.x) || (r.left + r.width / 2);
+                  tooltip.style.display = "block";
+                  const w = tooltip.offsetWidth || 150;
+                  tooltip.style.top = `${Math.max(10, window.pageYOffset + py - 56)}px`;
+                  tooltip.style.left = `${Math.max(10, Math.min(window.pageXOffset + px - w / 2, window.innerWidth - w - 10))}px`;
+            } else {
+                  hideSelectionTooltip();
+            }
+            return;
+      }
       if (!tooltip || !readArea || readArea.style.display === "none") {
             hideSelectionTooltip();
             return;
@@ -813,7 +895,7 @@ function renderVocabTable(items) {
       if (!tbody) return;
 
       if (!items.length) {
-            tbody.innerHTML = "<tr><td colspan='7' style='text-align:center; color:var(--text-muted); padding:20px;'>Ничего не найдено</td></tr>";
+            tbody.innerHTML = "<tr><td colspan='8' style='text-align:center; color:var(--text-muted); padding:20px;'>Ничего не найдено</td></tr>";
             return;
       }
 
@@ -821,33 +903,53 @@ function renderVocabTable(items) {
             const contextsHtml = (item.contexts || []).slice(0, 3).map(c => `<li>"${c}"</li>`).join("");
             const langBadge = item.language === 'en' ? '🇬🇧 EN' : '🇪🇸 ES';
 
+            const srcs = Array.from(new Set(["Общее", ...(window._readerSources || []), item.source || "Общее"]));
+            const srcOpts = srcs.map(x => `<option value="${escHtml(x)}" ${x === (item.source || "Общее") ? "selected" : ""}>${x === "Общее" ? "Без источника" : escHtml(x)}</option>`).join("");
+
             return `
-        <tr id="row-${item.id}">
-            <td><strong>${langBadge}</strong></td>
-            <td><span class="tag ${item.item_type === 'phrase' ? 'tag-learning' : 'tag-gray'}">${item.item_type === 'phrase' ? 'Оборот' : 'Слово'}</span></td>
+        <tr id="row-${item.id}" class="${window._openVocab && window._openVocab.has(item.id) ? 'open' : ''}" onclick="toggleVocabCard(event, ${item.id})">
+            <td class="vc-lang"><strong>${langBadge}</strong></td>
+            <td class="vc-type"><span class="tag ${item.item_type === 'phrase' ? 'tag-learning' : 'tag-gray'}">${item.item_type === 'phrase' ? 'Оборот' : 'Слово'}</span></td>
             <td class="vocab-word-block">
-                <strong>${item.lemma}</strong> <small>(${item.term})</small>
+                <strong>${item.lemma}</strong>${String(item.term||"").trim().toLowerCase() !== String(item.lemma||"").trim().toLowerCase() ? ` <small>(${item.term})</small>` : ""}
                 <div style="font-size: 11px; color: var(--text-muted); margin-top:2px;">📖 <em>${item.source || 'Общее'}</em></div>
                 ${item.translation ? `<div class="vocab-translation">🇷🇺 ${item.translation}</div>` : ''}
                 ${item.breakdown ? `<div class="vocab-breakdown">🧩 ${item.breakdown}</div>` : ''}
             </td>
-            <td><ol class="context-list">${contextsHtml}</ol></td>
-            <td><strong>${item.seen_count}</strong> раз(а)</td>
-            <td>
+            <td class="vc-ctx"><ol class="context-list">${contextsHtml}</ol></td>
+            <td class="vc-status">
                 <select onchange="updateStatus(${item.id}, this.value)" style="padding:4px 6px; font-size:12px;">
                     <option value="learning" ${item.status === 'learning' ? 'selected' : ''}>🟡 Учу</option>
                     <option value="known" ${item.status === 'known' ? 'selected' : ''}>🟢 Знаю</option>
                 </select>
             </td>
-            <td><button class="btn btn-del" onclick="deleteItem(${item.id})">✕</button></td>
+            <td class="vc-src"><select class="vc-src-select" onchange="updateItemSource(${item.id}, this.value)">${srcOpts}</select></td>
+            <td class="vc-del"><button class="btn btn-del" onclick="deleteItem(${item.id})">✕</button></td>
         </tr>`;
       }).join("");
+}
+
+function toggleVocabCard(e, id) {
+      if (e.target.closest('select, button, option')) return;
+      if (!window.matchMedia('(max-width:768px)').matches) return;
+      window._openVocab = window._openVocab || new Set();
+      const row = document.getElementById('row-' + id);
+      if (window._openVocab.has(id)) { window._openVocab.delete(id); row.classList.remove('open'); }
+      else { window._openVocab.add(id); row.classList.add('open'); }
 }
 
 async function updateStatus(id, newStatus) {
       await apiFetch(`/api/vocab/${id}/status?status=${newStatus}`, { method: "PATCH" });
       const item = currentItems.find(i => i.id === id);
       if (item) item.status = newStatus;
+}
+
+async function updateItemSource(id, src) {
+      const r = await apiFetch(`/api/vocab/${id}/source?source=${encodeURIComponent(src)}`, { method: "PATCH" });
+      if (!r.ok) return;
+      const item = currentItems.find(i => i.id === id);
+      if (item) item.source = src;
+      renderVocabTable(currentItems);
 }
 
 async function deleteItem(id) {
@@ -888,15 +990,9 @@ function populateAllSourceDropdowns(sources = []) {
 
       // 1. Обновляем селект в ридере
       if (readerSelect) {
-            readerSelect.innerHTML = uniqueSources.map(src =>
-                  `<option value="${src}">${src === "Общее" ? "📚 Общее" : src}</option>`
-            ).join("");
-
-            if (uniqueSources.includes(savedReaderSource)) {
-                  readerSelect.value = savedReaderSource;
-            } else {
-                  readerSelect.value = "Общее";
-            }
+            readerSelect.value = uniqueSources.includes(savedReaderSource) ? savedReaderSource : "Общее";
+            window._readerSources = uniqueSources;
+            renderSourceMenu();
       }
 
       // 2. Обновляем селект в словаре
@@ -926,61 +1022,89 @@ async function loadSourcesList() {
 
 function getActiveReaderSource() {
       const input = document.getElementById("readerSourceInput");
-      const select = document.getElementById("readerSourceSelect");
-
       if (input && input.style.display !== "none" && input.value.trim()) {
             return input.value.trim();
       }
-      return select ? select.value : "Общее";
+      const sel = document.getElementById("readerSourceSelect");
+      return sel && sel.value ? sel.value : "Общее";
 }
 
-function toggleNewSourceMode() {
-      const input = document.getElementById("readerSourceInput");
-      const select = document.getElementById("readerSourceSelect");
-      const btn = document.getElementById("btnToggleNewSource");
-
-      if (input.style.display === "none" || !input.style.display) {
-            input.style.display = "inline-block";
-            select.style.display = "none";
-            btn.innerText = "✕";
-            input.focus();
-
-            // Обработка клавиши Enter при вводе названия
-            input.onkeydown = function (e) {
-                  if (e.key === "Enter") {
-                        e.preventDefault();
-                        const val = input.value.trim();
-                        if (!val) return;
-
-                        // Добавляем книгу в список, если её там ещё нет
-                        let exists = Array.from(select.options).some(opt => opt.value.toLowerCase() === val.toLowerCase());
-                        if (!exists) {
-                              const newOpt = document.createElement("option");
-                              newOpt.value = val;
-                              newOpt.textContent = val;
-                              select.appendChild(newOpt);
-                        }
-
-                        select.value = val;
-                        localStorage.setItem("last_selected_source", val);
-
-                        // Возвращаем селект обратно
-                        input.value = "";
-                        input.style.display = "none";
-                        select.style.display = "inline-block";
-                        btn.innerText = "+";
-                  }
+function renderSourceMenu() {
+      const menu = document.getElementById("srcMenu");
+      if (!menu) return;
+      const cur = document.getElementById("readerSourceSelect").value || "Общее";
+      const list = window._readerSources || ["Общее"];
+      const check = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
+      menu.innerHTML = list.map(src =>
+            `<div class="src-opt${src === cur ? " sel" : ""}" data-src="${escHtml(src)}"><span>${src === "Общее" ? "Без источника" : escHtml(src)}</span>${src === cur ? check : ""}</div>`
+      ).join("") + '<div class="src-sep"></div><div class="src-opt src-new" data-new="1">+ Новый источник</div>';
+      menu.querySelectorAll(".src-opt").forEach(el => {
+            el.onclick = (ev) => {
+                  ev.stopPropagation();
+                  if (el.dataset.new) startNewSource();
+                  else selectReaderSource(el.dataset.src);
             };
-      } else {
-            input.style.display = "none";
-            select.style.display = "inline-block";
-            btn.innerText = "+";
+      });
+      document.getElementById("srcTriggerLabel").textContent = cur === "Общее" ? "Без источника" : cur;
+}
+
+function selectReaderSource(val) {
+      document.getElementById("readerSourceSelect").value = val;
+      localStorage.setItem("last_selected_source", val);
+      closeSourceMenu();
+      renderSourceMenu();
+}
+
+function toggleSourceMenu(e) {
+      if (e) e.stopPropagation();
+      const m = document.getElementById("srcMenu");
+      m.style.display = m.style.display === "none" ? "block" : "none";
+      if (m.style.display === "block") {
+            const pop = document.getElementById("userPop");
+            if (pop) pop.hidden = true;
       }
 }
 
-function onReaderSourceSelectChange() {
-      const val = document.getElementById("readerSourceSelect").value;
-      localStorage.setItem("last_selected_source", val);
+function closeSourceMenu() {
+      const m = document.getElementById("srcMenu");
+      if (m) m.style.display = "none";
+}
+
+document.addEventListener("click", (e) => {
+      const p = document.getElementById("srcPicker");
+      if (p && !p.contains(e.target)) closeSourceMenu();
+});
+
+function startNewSource() {
+      closeSourceMenu();
+      const input = document.getElementById("readerSourceInput");
+      const trigger = document.getElementById("srcTrigger");
+      input.value = "";
+      input.style.display = "inline-block";
+      trigger.style.display = "none";
+      input.focus();
+      const finish = (commit) => {
+            const val = input.value.trim();
+            input.style.display = "none";
+            trigger.style.display = "";
+            input.onkeydown = null;
+            input.onblur = null;
+            input.value = "";
+            if (commit && val) {
+                  const list = window._readerSources || ["Общее"];
+                  const found = list.find(s => s.toLowerCase() === val.toLowerCase());
+                  if (!found) {
+                        list.push(val);
+                        window._readerSources = list;
+                  }
+                  selectReaderSource(found || val);
+            }
+      };
+      input.onkeydown = (ev) => {
+            if (ev.key === "Enter") { ev.preventDefault(); input.onblur = null; finish(true); }
+            else if (ev.key === "Escape") { input.onblur = null; finish(false); }
+      };
+      input.onblur = () => finish(true);
 }
 
 function onLanguageChange() {
@@ -1039,41 +1163,207 @@ function closeAuthModal() {
       hideModal(document.getElementById("authModal"));
 }
 
-// modal for gemini key
+// modals: Gemini key / Lara Translate
 
-function openApiKeyModal() {
-      const modal = document.getElementById("apiKeyModal");
-      showModal(modal);
+function closeUserPop() {
+      const pop = document.getElementById("userPop");
+      if (pop) pop.hidden = true;
+}
+
+function openGeminiModal() {
+      closeUserPop();
       document.getElementById("inputApiKey").value = "";
+      showModal(document.getElementById("geminiModal"));
       document.getElementById("inputApiKey").focus();
 }
 
-function closeApiKeyModal() {
-      hideModal(document.getElementById("apiKeyModal"));
+function closeGeminiModal() {
+      hideModal(document.getElementById("geminiModal"));
       document.getElementById("inputApiKey").value = "";
 }
 
-async function saveApiKey() {
-      const keyInput = document.getElementById("inputApiKey");
-      const key = keyInput ? keyInput.value.trim() : "";
-      if (!key) return alert("Введите ключ!");
-
+async function openLaraModal() {
+      closeUserPop();
+      document.getElementById("inputLaraId").value = "";
+      document.getElementById("inputLaraSecret").value = "";
+      const status = document.getElementById("laraStatus");
+      status.innerText = "";
+      showModal(document.getElementById("laraModal"));
+      document.getElementById("inputLaraId").focus();
       try {
-            const res = await apiFetch("/api/auth/api-key", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ api_key: key })
-            });
-
-            if (!res.ok) {
-                  const err = await res.json();
-                  throw new Error(err.detail || "Ошибка сохранения");
+            const res = await apiFetch("/api/auth/lara");
+            if (res.ok) {
+                  const d = await res.json();
+                  status.innerText = d.configured ? "✅ Lara подключена" : "Lara не настроена (используется Argos)";
+            refreshKeyStatuses();
             }
+      } catch (e) { /* статус необязателен */ }
+}
 
-            const data = await res.json();
-            alert(data.message || "Ключ успешно сохранен!");
-            closeApiKeyModal();
+function closeLaraModal() {
+      hideModal(document.getElementById("laraModal"));
+      document.getElementById("inputLaraId").value = "";
+      document.getElementById("inputLaraSecret").value = "";
+}
+
+async function postSetting(url, body) {
+      const res = await apiFetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+      });
+      if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || "Ошибка сохранения");
+      }
+      return res.json();
+}
+
+async function saveGemini() {
+      const key = document.getElementById("inputApiKey").value.trim();
+      if (!key) return alert("Нечего сохранять");
+      try {
+            await postSetting("/api/auth/api-key", { api_key: key });
+            alert("Ключ сохранён");
+            closeGeminiModal();
+            refreshKeyStatuses();
       } catch (e) {
             alert(e.message);
       }
+}
+
+async function saveLara() {
+      const laraId = document.getElementById("inputLaraId").value.trim();
+      const laraSecret = document.getElementById("inputLaraSecret").value.trim();
+      if (!laraId && !laraSecret) return alert("Нечего сохранять");
+      try {
+            await postSetting("/api/auth/lara", { access_key_id: laraId, access_key_secret: laraSecret });
+            alert("Lara сохранена");
+            closeLaraModal();
+            refreshKeyStatuses();
+      } catch (e) {
+            alert(e.message);
+      }
+}
+
+async function deleteLara() {
+      try {
+            const res = await apiFetch("/api/auth/lara", { method: "DELETE" });
+            if (!res.ok) throw new Error("Не удалось удалить");
+            document.getElementById("laraStatus").innerText = "Lara не настроена (используется Argos)";
+      } catch (e) {
+            alert(e.message);
+      }
+}
+
+// ===== Вкладка «Источники» (мобильная) =====
+const DEFAULT_SOURCE = "Общее";
+const LANG_NAMES = { es: "Испанский", en: "Английский" };
+
+function escHtml(t) {
+      return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function loadSourcesTab() {
+      const box = document.getElementById("sourcesList");
+      if (!box || !authToken) return;
+      try {
+            const res = await apiFetch("/api/sources/details");
+            if (!res.ok) return;
+            const data = await res.json();
+            box.innerHTML = "";
+            (data.sources || []).forEach(src => {
+                  const isDefault = src.name === DEFAULT_SOURCE;
+                  const card = document.createElement("div");
+                  card.className = "src-card";
+                  const lang = !isDefault && src.language ? (LANG_NAMES[src.language] || src.language) : "";
+                  card.innerHTML = `
+                        <div class="src-row">
+                              <div><div class="src-title">${isDefault ? "Без источника" : escHtml(src.name)}</div>
+                              ${lang ? `<div class="src-lang">${escHtml(lang)}</div>` : ""}</div>
+                              <div class="src-count">Слов: ${src.words}</div>
+                        </div>
+                        <div class="src-edit">
+                              ${isDefault ? "" : `<input type="text" class="src-name" value="${escHtml(src.name)}">`}
+                              <div class="src-actions">
+                                    <button class="src-open">Открыть слова</button>
+                                    ${isDefault ? "" : `<button class="src-del">Удалить источник</button>`}
+                              </div>
+                              ${isDefault ? "" : `<div class="src-note">При удалении слова останутся в словаре без источника.</div>`}
+                        </div>`;
+                  card.addEventListener("click", e => {
+                        if (e.target.closest(".src-edit")) return;
+                        const wasOpen = card.classList.contains("open");
+                        box.querySelectorAll(".src-card.open").forEach(c => c.classList.remove("open"));
+                        if (!wasOpen) card.classList.add("open");
+                  });
+                  card.querySelector(".src-open").onclick = () => openSourceWords(src.name);
+                  const del = card.querySelector(".src-del");
+                  if (del) del.onclick = () => deleteSource(src.name);
+                  const inp = card.querySelector(".src-name");
+                  if (inp) {
+                        const commit = () => renameSource(src.name, inp.value, inp);
+                        inp.addEventListener("change", commit);
+                        inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); });
+                  }
+                  box.appendChild(card);
+            });
+      } catch (e) {
+            console.error("Ошибка загрузки источников:", e);
+      }
+}
+
+async function sourceRequest(url, method, body) {
+      const res = await apiFetch(url, {
+            method,
+            headers: body ? { "Content-Type": "application/json" } : undefined,
+            body: body ? JSON.stringify(body) : undefined,
+      });
+      if (!res.ok) {
+            let msg = "Ошибка";
+            try { msg = (await res.json()).detail || msg; } catch (e) {}
+            alert(msg);
+            return false;
+      }
+      return true;
+}
+
+async function renameSource(oldName, newName, inp) {
+      newName = newName.trim();
+      if (!newName || newName === oldName) { if (inp) inp.value = oldName; return; }
+      if (await sourceRequest("/api/sources/" + encodeURIComponent(oldName), "PATCH", { name: newName })) {
+            await loadSourcesTab();
+            loadSourcesList();
+      } else if (inp) inp.value = oldName;
+}
+
+async function deleteSource(name) {
+      if (!confirm(`Удалить источник «${name}»? Слова останутся в словаре без источника.`)) return;
+      if (await sourceRequest("/api/sources/" + encodeURIComponent(name), "DELETE")) {
+            await loadSourcesTab();
+            loadSourcesList();
+      }
+}
+
+async function createSource() {
+      const name = (prompt("Название нового источника:") || "").trim();
+      if (!name) return;
+      const langSel = document.getElementById("readerLanguage");
+      const language = langSel ? langSel.value : "es";
+      if (await sourceRequest("/api/sources", "POST", { name, language })) {
+            await loadSourcesTab();
+            loadSourcesList();
+      }
+}
+
+function openSourceWords(name) {
+      switchTab("tab-vocab");
+      const lang = document.getElementById("filterLanguage");
+      if (lang) lang.value = "all";
+      const sel = document.getElementById("filterSource");
+      if (sel) {
+            if (![...sel.options].some(o => o.value === name)) sel.add(new Option(name, name));
+            sel.value = name;
+      }
+      loadVocabulary(true);
 }

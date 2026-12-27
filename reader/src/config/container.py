@@ -19,6 +19,7 @@ class Container:
 
 def build_container(settings: Settings, analyzer: TextAnalyzer | None = None) -> Container:
     from src.infra.argos_translator import ArgosTranslationGateway
+    from src.infra.lara_translator import LaraTranslationGateway
     from src.infra.gemini_explainer import GeminiExplanationGateway
     from src.infra.security import JwtTokenIssuer, Pbkdf2Hasher
     from src.infra.sqlite_repositories import SqliteUserRepository, SqliteVocabularyRepository
@@ -40,5 +41,5 @@ def build_container(settings: Settings, analyzer: TextAnalyzer | None = None) ->
         vocab_service=VocabularyService(vocab),
         analysis_service=AnalysisService(vocab, analyzer),
         explain_service=ExplainService(users, GeminiExplanationGateway(settings.gemini_model)),
-        translation_service=TranslationService(ArgosTranslationGateway()),
+        translation_service=TranslationService(ArgosTranslationGateway(), users, LaraTranslationGateway()),
     )

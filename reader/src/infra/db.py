@@ -51,10 +51,18 @@ def init_db(db_path: str) -> None:
             sentence TEXT NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (vocab_id) REFERENCES vocabulary(id) ON DELETE CASCADE)""")
+        c.execute("""CREATE TABLE IF NOT EXISTS sources (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            language TEXT DEFAULT 'es',
+            UNIQUE(user_id, name))""")
         for ddl in (
             "ALTER TABLE vocabulary ADD COLUMN source TEXT DEFAULT 'Общее'",
             "ALTER TABLE vocabulary ADD COLUMN language TEXT DEFAULT 'es'",
             "ALTER TABLE users ADD COLUMN gemini_api_key TEXT",
+            "ALTER TABLE users ADD COLUMN lara_access_key_id TEXT",
+            "ALTER TABLE users ADD COLUMN lara_access_key_secret TEXT",
         ):
             try:
                 c.execute(ddl)

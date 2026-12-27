@@ -28,10 +28,29 @@ class FakeUsers(UserRepository):
     def get_api_key(self, username):
         return self.keys.get(username)
 
+    def set_lara_credentials(self, username, key_id, key_secret):
+        self.lara = getattr(self, "lara", {})
+        self.lara[username] = (key_id, key_secret)
+
+    def clear_lara_credentials(self, username):
+        getattr(self, "lara", {}).pop(username, None)
+
+    def get_lara_credentials(self, username):
+        return getattr(self, "lara", {}).get(username)
+
+
+class FakeLara:
+    def translate(self, text, from_lang, to_lang, key_id, key_secret):
+        if key_secret == "bad":
+            from src.domain.exceptions import ExternalServiceBadGateway
+            raise ExternalServiceBadGateway("Ошибка Lara Translate: Unauthorized")
+        return "LARA:" + text
+
 
 class FakeVocab(VocabularyRepository):
     def __init__(self):
         self.items, self._id = {}, 0
+        self.declared = {}
 
     def save_or_update(self, user_id, item_type, term, lemma, sentence, status,
                        translation="", breakdown="", source="Общее", language="es"):
@@ -56,6 +75,13 @@ class FakeVocab(VocabularyRepository):
         it["status"] = status
         return True
 
+    def update_item_source(self, user_id, item_id, source):
+        it = self.items.get(item_id)
+        if not it or it["user_id"] != user_id:
+            return False
+        it["source"] = source
+        return True
+
     def delete(self, user_id, item_id):
         it = self.items.get(item_id)
         if not it or it["user_id"] != user_id:
@@ -67,7 +93,34 @@ class FakeVocab(VocabularyRepository):
         return False
 
     def get_sources(self, user_id):
-        return sorted({v["source"] for v in self.items.values() if v["user_id"] == user_id})
+        names = {v["source"] for v in self.items.values() if v["user_id"] == user_id}
+        names |= {n for (u, n) in self.declared if u == user_id}
+        return sorted(names)
+
+    def list_sources_detailed(self, user_id):
+        counts = {}
+        for v in self.items.values():
+            if v["user_id"] == user_id:
+                counts[v["source"]] = counts.get(v["source"], 0) + 1
+        names = set(counts) | {n for (u, n) in self.declared if u == user_id} | {"Общее"}
+        return sorted(({"name": n, "language": None if n == "Общее" else self.declared.get((user_id, n), "es"),
+                        "words": counts.get(n, 0)} for n in names),
+                      key=lambda x: (x["name"] == "Общее", x["name"].lower()))
+
+    def create_source(self, user_id, name, language):
+        self.declared[(user_id, name)] = language
+
+    def rename_source(self, user_id, old, new):
+        for v in self.items.values():
+            if v["user_id"] == user_id and v["source"] == old:
+                v["source"] = new
+        self.declared[(user_id, new)] = self.declared.pop((user_id, old), "es")
+
+    def delete_source(self, user_id, name):
+        for v in self.items.values():
+            if v["user_id"] == user_id and v["source"] == name:
+                v["source"] = "Общее"
+        self.declared.pop((user_id, name), None)
 
 
 class FakeHasher(PasswordHasher):
@@ -109,7 +162,7 @@ def make_client():
         vocab_service=VocabularyService(vocab),
         analysis_service=AnalysisService(vocab, FakeAnalyzer()),
         explain_service=ExplainService(users, FakeExplainer()),
-        translation_service=TranslationService(FakeTranslator()),
+        translation_service=TranslationService(FakeTranslator(), users, FakeLara()),
     )
     settings = Settings(secret_key="x", telegram_bot_token=None, db_path=":memory:")
     return TestClient(create_app(settings=settings, container=container))

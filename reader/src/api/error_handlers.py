@@ -9,6 +9,7 @@ _STATUS = [
     (exc.ConflictError, 400),
     (exc.ValidationError, 400),
     (exc.ExternalServiceUnavailable, 503),
+    (exc.ExternalServiceBadGateway, 502),
     (exc.ExternalServiceError, 500),
 ]
 

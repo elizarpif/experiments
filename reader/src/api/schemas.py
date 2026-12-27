@@ -14,6 +14,11 @@ class ApiKeyRequest(BaseModel):
     api_key: str
 
 
+class LaraCredentialsRequest(BaseModel):
+    access_key_id: str = ""
+    access_key_secret: str = ""
+
+
 class AnalyzeRequest(BaseModel):
     text: str
     language: str = "es"
@@ -43,3 +48,12 @@ class VocabSaveRequest(BaseModel):
     breakdown: str = ""
     source: str = "Общее"
     language: str = "es"
+
+
+class SourceCreateRequest(BaseModel):
+    name: str
+    language: str = "es"
+
+
+class SourceRenameRequest(BaseModel):
+    name: str

@@ -10,7 +10,7 @@
       <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon_io/favicon-16x16.png">
       <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon_io/apple-touch-icon.png">
       <link rel="manifest" href="/static/favicon_io/site.webmanifest">
-      <link rel="stylesheet" href="style.css">
+      <link rel="stylesheet" href="style.css?v=29">
 </head>
 
 <body>
@@ -22,26 +22,58 @@
             </div>
 
             <div id="authProfileBlock" class="user-menu">
-                  <button class="btn btn-ghost" id="btnSettings" onclick="openApiKeyModal()" style="display: none;"
-                        title="Настройка ключа API">⚙️ Ключ</button>
-                  <span id="displayUsername" class="username-badge"></span>
+                  <span id="displayUsername" class="username-badge" hidden></span>
                   <button class="btn btn-ghost btn-sm" id="btnAuthAction"
                         onclick="handleAuthButtonClick()">Войти</button>
+                  <div class="user-chip-wrap" id="userChipWrap" hidden>
+                        <button class="user-chip" id="userChip" onclick="toggleUserMenu(event)">
+                              <span class="avatar" id="userAvatar">?</span>
+                              <span class="user-chip-name" id="userChipName"></span>
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                        </button>
+                        <div class="user-pop" id="userPop" hidden>
+                              <div class="user-pop-head">
+                                    <span class="avatar avatar-lg" id="userAvatarLg">?</span>
+                                    <div>
+                                          <div class="user-pop-name" id="userPopName"></div>
+                                          <div class="user-pop-sub">Вход выполнен</div>
+                                    </div>
+                              </div>
+                              <div class="user-pop-sep"></div>
+                              <div class="user-pop-label">Ключи</div>
+                              <button class="user-pop-item" onclick="openGeminiModal()"><span>Gemini</span><span class="key-status" id="keyStatusGemini"></span></button>
+                              <button class="user-pop-item" onclick="openLaraModal()"><span>Lara Translate</span><span class="key-status" id="keyStatusLara"></span></button>
+                              <div class="user-pop-sep"></div>
+                              <button class="user-pop-logout" id="userPopLogout" onclick="handleAuthButtonClick()">Выйти</button>
+                        </div>
+                  </div>
             </div>
       </header>
 
-      <!-- Модальное окно API-ключа (Write-Only) -->
-      <div id="apiKeyModal" class="modal-overlay" hidden>
+      <!-- Модальное окно настроек (Write-Only) -->
+      <div id="geminiModal" class="modal-overlay" hidden>
             <div class="modal-box">
-                  <h3>🔑 API Ключ</h3>
-                  <p class="modal-desc">
-                        Вставьте ваш личный ключ. Он сохраняется на сервере и не отображается в интерфейсе.
-                  </p>
-                  <input type="password" id="inputApiKey" placeholder="AIzaSy..."
-                        style="width: 100%; margin-bottom: 16px;">
+                  <h3>Gemini key</h3>
+                  <p class="modal-desc">Ключ сохраняется на сервере и не отображается. Пустое поле не меняется.</p>
+                  <input type="password" id="inputApiKey" placeholder="AIzaSy..." autocomplete="off" style="width: 100%; margin-bottom: 16px;">
                   <div class="modal-actions">
-                        <button class="btn btn-ghost" onclick="closeApiKeyModal()">Отмена</button>
-                        <button class="btn btn-primary" onclick="saveApiKey()">Сохранить</button>
+                        <button class="btn btn-ghost" onclick="closeGeminiModal()">Отмена</button>
+                        <button class="btn btn-primary" onclick="saveGemini()">Сохранить</button>
+                  </div>
+            </div>
+      </div>
+
+      <div id="laraModal" class="modal-overlay" hidden>
+            <div class="modal-box">
+                  <h3>Lara Translate</h3>
+                  <p class="modal-desc">Данные сохраняются на сервере и не отображаются. Пустые поля не меняются.</p>
+                  <input type="text" id="inputLaraId" placeholder="Access Key ID" autocomplete="off" style="width: 100%; margin-bottom: 8px;">
+                  <input type="password" id="inputLaraSecret" placeholder="Access Key Secret" autocomplete="off" style="width: 100%; margin-bottom: 8px;">
+                  <p class="modal-desc" id="laraStatus"></p>
+                  <div class="modal-actions">
+                        <button class="btn btn-ghost" onclick="deleteLara()">Удалить</button>
+                        <button class="btn btn-ghost" onclick="closeLaraModal()">Отмена</button>
+                        <button class="btn btn-primary" onclick="saveLara()">Сохранить</button>
                   </div>
             </div>
       </div>
@@ -97,22 +129,15 @@
                               </select>
                         </div>
 
-                        <div class="select-group">
-                              <select id="readerSourceSelect" onchange="onReaderSourceSelectChange()">
-                                    <option value="Общее">📚 Общее</option>
-                              </select>
-                              <input type="text" id="readerSourceInput" placeholder="Название книги..."
-                                    style="display: none; width: 180px;">
-                              <button class="btn btn-icon" id="btnToggleNewSource" type="button"
-                                    onclick="toggleNewSourceMode()" title="Добавить книгу">+</button>
+                        <div class="select-group src-picker" id="srcPicker">
+                              <input type="hidden" id="readerSourceSelect" value="Общее">
+                              <button type="button" class="btn src-trigger" id="srcTrigger" onclick="toggleSourceMenu(event)">
+                                    <span id="srcTriggerLabel">Без источника</span> <svg class="src-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                              </button>
+                              <div class="src-menu" id="srcMenu" style="display:none"></div>
+                              <input type="text" id="readerSourceInput" placeholder="Название книги..." style="display: none; width: 180px;">
                         </div>
 
-                        <div class="segmented-control">
-                              <button type="button" id="btnModeEdit" class="seg-btn active"
-                                    onclick="setReaderMode('edit')">✏️ Текст</button>
-                              <button type="button" id="btnModeRead" class="seg-btn" onclick="setReaderMode('read')">📖
-                                    Чтение</button>
-                        </div>
                   </div>
 
                   <div class="toolbar-right">
@@ -124,13 +149,9 @@
             <div id="textContainer">
                   <textarea id="inputText" placeholder="Вставьте главу на испанском или английском языке..."></textarea>
 
-                  <div id="readModeContainer" style="display: none;">
-                        <div id="readArea"></div>
-
-                        <div id="manualSection" style="display: none; margin-top: 24px;">
-                              <h2 style="color: var(--primary); margin-bottom: 12px;">📌 Выбранное вручную</h2>
-                              <div id="manualList"></div>
-                        </div>
+                  <div id="manualSection" style="display: none; margin-top: 24px;">
+                        <h2 style="color: var(--primary); margin-bottom: 12px;">📌 Выбранное вручную</h2>
+                        <div id="manualList"></div>
                   </div>
             </div>
 
@@ -166,7 +187,7 @@
                         <option value="all">📚 Все источники</option>
                   </select>
 
-                  <button class="btn btn-ghost" onclick="loadVocabulary()">Обновить</button>
+                  <button class="btn btn-ghost btn-refresh" onclick="loadVocabulary()">Обновить</button>
             </div>
 
             <div class="table-container">
@@ -177,8 +198,8 @@
                                     <th style="width: 80px;">Тип</th>
                                     <th style="width: 230px;">Слово / Источник / Разбор</th>
                                     <th>Контексты</th>
-                                    <th style="width: 80px;">Встречено</th>
                                     <th style="width: 100px;">Статус</th>
+                                    <th style="width: 140px;">Источник</th>
                                     <th style="width: 40px;"></th>
                               </tr>
                         </thead>
@@ -194,8 +215,30 @@
             </div>
       </div>
 
+      <!-- Вкладка: Источники (мобильная) -->
+      <div id="tab-sources" class="tab-content">
+            <div id="sourcesList" class="src-list"></div>
+            <button class="btn btn-primary src-new" onclick="createSource()">+ Источник</button>
+      </div>
+
+      <!-- Нижняя навигация (только мобильная версия) -->
+      <nav class="bottom-nav" id="bottomNav">
+            <button class="bn-btn active" data-tab="tab-reader" onclick="switchTab('tab-reader')">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 11h9M4 16h6"/><path d="m14 17 2.5 2.5L21 14"/></svg>
+                  <span>Анализ</span>
+            </button>
+            <button class="bn-btn" data-tab="tab-vocab" onclick="switchTab('tab-vocab'); loadVocabulary();">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v14M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/></svg>
+                  <span>Словарик</span>
+            </button>
+            <button class="bn-btn" data-tab="tab-sources" onclick="switchTab('tab-sources'); loadSourcesTab();">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M9 4v16M14 6l4 14M3 20h18"/></svg>
+                  <span>Источники</span>
+            </button>
+      </nav>
+
       <script src="https://telegram.org/js/telegram-web-app.js"></script>
-      <script src="app.js"></script>
+      <script src="app.js?v=29"></script>
 </body>
 
 </html>

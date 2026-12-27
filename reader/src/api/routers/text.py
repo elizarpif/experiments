@@ -25,4 +25,4 @@ def explain(data: ExplainRequest, user: str = Depends(get_current_user),
 @router.post("/translate")
 def translate(data: TranslateRequest, user: str = Depends(get_current_user),
               svc: TranslationService = Depends(get_translation_service)):
-    return svc.translate(data.text, data.from_lang, data.to_lang)
+    return svc.translate(data.text, data.from_lang, data.to_lang, user)
