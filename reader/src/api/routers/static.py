@@ -22,6 +22,10 @@ def build_static_router(static_dir: Path) -> APIRouter:
     def style():
         return _file("style.css", "text/css")
 
+    @router.get("/favicon.ico")
+    def favicon():
+        return _file("favicon_io/favicon.ico", "image/x-icon")
+
     @router.get("/app.js")
     def app_js():
         return _file("app.js", "application/javascript")
