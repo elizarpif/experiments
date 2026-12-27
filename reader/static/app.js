@@ -825,7 +825,7 @@ async function loadVocabulary(reset = true) {
 
       // Запрос идет на /api/vocab, а пользователя бэкенд узнает сам по JWT токену
       let url = `/api/vocab?limit=${PAGE_SIZE}&offset=${currentOffset}`;
-      if (lang !== "all") url += `&language=${encodeURIComponent(lang)}`;
+      url += `&language=${encodeURIComponent(lang)}`;
       if (source !== "all") url += `&source=${encodeURIComponent(source)}`;
       if (search) url += `&search=${encodeURIComponent(search)}`;
 

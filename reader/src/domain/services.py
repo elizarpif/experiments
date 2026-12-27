@@ -13,7 +13,7 @@ from src.domain.telegram_auth import TelegramAuthError, validate_telegram_init_d
 def _telegram_display_name(tg_user: dict, fallback: str) -> str:
     first = tg_user.get("first_name") or fallback
     if tg_user.get("username"):
-        return f"@{tg_user['username']}"
+        return tg_user["username"]
     if tg_user.get("last_name"):
         return f"{first} {tg_user['last_name']}".strip()
     return first
