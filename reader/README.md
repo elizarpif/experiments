@@ -95,6 +95,13 @@ One-time, or whenever the public URL changes:
 python scripts/set_telegram_menu.py https://your-domain.example/
 ```
 
+## Chrome iphone
+
+1. Open http://localhost:8000 in Chrome.
+2. `Cmd+Option+I`, then `Cmd+Shift+M`. This is Device Toolbar.
+3. Select «iPhone 14»
+4. Reload page (`Cmd+Shift+R`).
+
 ## Tests
 
 ```bash

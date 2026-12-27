@@ -892,3 +892,8 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;background-rep
   #tab-reader .src-trigger { background: #ffffff; border: 1px solid var(--border-color); color: var(--text-main); padding: 0 10px; }
   #tab-reader .src-trigger:hover { background: #ffffff; border-color: var(--primary); }
 }
+
+/* Mobile: don't let the bottom nav cover the end of the content */
+@media (max-width: 768px) {
+  #tab-reader, #tab-sources { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
