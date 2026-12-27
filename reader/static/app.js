@@ -1267,11 +1267,9 @@ async function loadSourcesTab() {
                   const isDefault = src.name === DEFAULT_SOURCE;
                   const card = document.createElement("div");
                   card.className = "src-card";
-                  const lang = !isDefault && src.language ? (LANG_NAMES[src.language] || src.language) : "";
                   card.innerHTML = `
                         <div class="src-row">
-                              <div><div class="src-title">${isDefault ? "Без источника" : escHtml(src.name)}</div>
-                              ${lang ? `<div class="src-lang">${escHtml(lang)}</div>` : ""}</div>
+                              <div class="src-title">${isDefault ? "Без источника" : escHtml(src.name)}</div>
                               <div class="src-count">Слов: ${src.words}</div>
                         </div>
                         <div class="src-edit">
